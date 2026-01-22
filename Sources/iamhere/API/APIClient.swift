@@ -328,7 +328,7 @@ public class API {
         if let entity = entityType {
             query["entity_type"] = "eq.\(entity)"
         }
-        return try await request("/audit_logs", query: query)
+        return try await request("/v_audit_logs", query: query)
     }
     
     // MARK: - Server Test

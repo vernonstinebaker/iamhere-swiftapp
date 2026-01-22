@@ -256,6 +256,7 @@ final class ModelsTests: XCTestCase {
         {
             "id": "550e8400-e29b-41d4-a716-4466554400003",
             "admin_user_id": "admin-123",
+            "admin_username": "admin",
             "action_type": "create",
             "entity_type": "user",
             "entity_id": "user-456",
@@ -272,6 +273,7 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(auditLog.actionType, "create")
         XCTAssertEqual(auditLog.entityType, "user")
         XCTAssertEqual(auditLog.entityId, "user-456")
+        XCTAssertEqual(auditLog.adminUsername, "admin")
         XCTAssertNotNil(auditLog.details)
         XCTAssertNotNil(auditLog.detailsString)
         XCTAssertEqual(auditLog.ipAddress, "192.168.1.1")
@@ -282,6 +284,7 @@ final class ModelsTests: XCTestCase {
         {
             "id": "550e8400-e29b-41d4-a716-4466554400004",
             "admin_user_id": "admin-123",
+            "admin_username": null,
             "action_type": "delete",
             "entity_type": "desk",
             "entity_id": "desk-456",
@@ -296,6 +299,7 @@ final class ModelsTests: XCTestCase {
         let auditLog = try decoder.decode(AuditLog.self, from: json)
         
         XCTAssertEqual(auditLog.actionType, "delete")
+        XCTAssertNil(auditLog.adminUsername)
         XCTAssertNil(auditLog.details)
         XCTAssertNil(auditLog.detailsString)
     }
@@ -307,6 +311,7 @@ final class ModelsTests: XCTestCase {
             {
                 "id": "52eb24f9-0de7-4188-a9d8-b810853ea1ff",
                 "admin_user_id": "fb3b9b46-862d-4d25-8b4a-39475bac6231",
+                "admin_username": "admin",
                 "action_type": "login",
                 "entity_type": "user",
                 "entity_id": "fb3b9b46-862d-4d25-8b4a-39475bac6231",
@@ -318,6 +323,7 @@ final class ModelsTests: XCTestCase {
             {
                 "id": "4351f2e5-e5d8-47b8-9124-3e61fdf64f69",
                 "admin_user_id": "fb3b9b46-862d-4d25-8b4a-39475bac6231",
+                "admin_username": "admin",
                 "action_type": "login",
                 "entity_type": "user",
                 "entity_id": "fb3b9b46-862d-4d25-8b4a-39475bac6231",
@@ -333,6 +339,7 @@ final class ModelsTests: XCTestCase {
         
         XCTAssertEqual(logs.count, 2)
         XCTAssertEqual(logs[0].actionType, "login")
+        XCTAssertEqual(logs[0].adminUsername, "admin")
         XCTAssertEqual(logs[1].actionType, "login")
         XCTAssertNotNil(logs[0].details)
     }

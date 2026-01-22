@@ -525,15 +525,20 @@ struct AuditLogRow: View {
                 
                 Spacer()
                 
-                if let id = log.entityId {
-                    Text(String(id.prefix(8)) + "...")
+                if let entityId = log.entityId {
+                    Text(String(entityId.prefix(8)) + "...")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 }
             }
             
-            if let adminId = log.adminUserId {
+            // Display admin username if available, otherwise show UUID prefix
+            if let adminUsername = log.adminUsername {
+                Label("Admin: \(adminUsername)", systemImage: "person.badge.shield.checkmark")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } else if let adminId = log.adminUserId {
                 Label("Admin: \(String(adminId.prefix(8)))...", systemImage: "person.badge.shield.checkmark")
                     .font(.caption)
                     .foregroundColor(.secondary)

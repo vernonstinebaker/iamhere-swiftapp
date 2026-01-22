@@ -189,6 +189,7 @@ public struct CheckIn: Codable, Identifiable {
 public struct AuditLog: Codable, Identifiable {
     public let id: String
     public let adminUserId: String?
+    public let adminUsername: String?
     public let actionType: String
     public let entityType: String
     public let entityId: String?
@@ -200,6 +201,7 @@ public struct AuditLog: Codable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id
         case adminUserId = "admin_user_id"
+        case adminUsername = "admin_username"
         case actionType = "action_type"
         case entityType = "entity_type"
         case entityId = "entity_id"
