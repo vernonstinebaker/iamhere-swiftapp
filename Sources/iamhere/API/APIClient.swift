@@ -104,6 +104,11 @@ public class API {
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         
+        // PostgREST requires Prefer header to return created/updated records
+        if method == "POST" || method == "PATCH" {
+            request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        }
+        
         if let token = token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
