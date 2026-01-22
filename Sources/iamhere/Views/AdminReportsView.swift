@@ -512,6 +512,17 @@ struct AuditLogRow: View {
                     )
                     .foregroundColor(actionColor)
                 
+                // Entity Type Badge
+                Text(log.entityType.replacingOccurrences(of: "_", with: " ").capitalized)
+                    .font(.caption)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.15))
+                    )
+                    .foregroundColor(.secondary)
+                
                 Spacer()
                 
                 Text(formatDate(log.createdAt))
@@ -519,32 +530,154 @@ struct AuditLogRow: View {
                     .foregroundColor(.secondary)
             }
             
-            HStack {
-                Label(log.entityType.capitalized, systemImage: entityIcon)
-                    .font(.subheadline)
+            // Formatted details based on action/entity type
+            if let formattedDetails = formatDetails() {
+                HStack {
+                    Image(systemName: entityIcon)
+                        .foregroundColor(.secondary)
+                    Text(formattedDetails.primary)
+                        .font(.subheadline)
+                }
                 
-                Spacer()
-                
-                if let entityId = log.entityId {
-                    Text(String(entityId.prefix(8)) + "...")
+                if let secondary = formattedDetails.secondary {
+                    Text(secondary)
                         .font(.caption)
                         .foregroundColor(.secondary)
-                        .lineLimit(1)
                 }
             }
             
-            // Display admin username if available, otherwise show UUID prefix
-            if let adminUsername = log.adminUsername {
-                Label("Admin: \(adminUsername)", systemImage: "person.badge.shield.checkmark")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            } else if let adminId = log.adminUserId {
-                Label("Admin: \(String(adminId.prefix(8)))...", systemImage: "person.badge.shield.checkmark")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+            // Show who performed the action (for non-login/logout)
+            if log.actionType != "login" && log.actionType != "logout" {
+                if let adminUsername = log.adminUsername {
+                    Label("By: \(adminUsername)", systemImage: "person.badge.shield.checkmark")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
         }
         .padding(.vertical, 4)
+    }
+    
+    private struct FormattedDetails {
+        let primary: String
+        var secondary: String? = nil
+    }
+    
+    private func formatDetails() -> FormattedDetails? {
+        // Login/logout - no details needed, admin_username already shows who
+        if log.actionType == "login" || log.actionType == "logout" {
+            if let username = log.adminUsername {
+                return FormattedDetails(primary: username)
+            }
+            return nil
+        }
+        
+        guard let details = log.details else { return nil }
+        
+        // Check-in entity
+        if log.entityType == "check_in" {
+            let username = details["username"]?.value as? String
+            let deskName = details["desk_name"]?.value as? String
+            let deskZone = details["desk_zone"]?.value as? String
+            let forced = details["forced"]?.value as? Bool ?? false
+            let durationSec = details["duration_seconds"]?.value as? Int
+            
+            if log.actionType == "create" {
+                // Check-in
+                var parts: [String] = []
+                if let u = username { parts.append(u) }
+                if let d = deskName { parts.append("→ \(d)") }
+                if let z = deskZone { parts.append("(\(z))") }
+                return parts.isEmpty ? nil : FormattedDetails(primary: parts.joined(separator: " "))
+            } else if log.actionType == "update" {
+                // Check-out
+                var parts: [String] = []
+                if let u = username { parts.append(u) }
+                if let d = deskName { parts.append("← \(d)") }
+                if forced { parts.append("[forced]") }
+                var secondary: String? = nil
+                if let dur = durationSec {
+                    let hours = dur / 3600
+                    let minutes = (dur % 3600) / 60
+                    secondary = hours > 0 ? "Duration: \(hours)h \(minutes)m" : "Duration: \(minutes)m"
+                }
+                return parts.isEmpty ? nil : FormattedDetails(primary: parts.joined(separator: " "), secondary: secondary)
+            }
+        }
+        
+        // User entity
+        if log.entityType == "user" {
+            let username = details["username"]?.value as? String
+            let role = details["role"]?.value as? String
+            let softDelete = details["soft_delete"]?.value as? Bool ?? false
+            
+            if log.actionType == "create", let u = username {
+                return FormattedDetails(primary: "Created \"\(u)\"", secondary: role != nil ? "Role: \(role!)" : nil)
+            } else if log.actionType == "delete", let u = username {
+                return FormattedDetails(primary: "Deleted \"\(u)\"", secondary: softDelete ? "(soft delete)" : nil)
+            } else if log.actionType == "update", let u = username {
+                if let changes = details["changes"]?.value as? [[String: Any]], !changes.isEmpty {
+                    let changeStr = changes.compactMap { change -> String? in
+                        guard let field = change["field"] as? String else { return nil }
+                        let old = change["old"]
+                        let new = change["new"]
+                        return "\(field): \(old ?? "nil") → \(new ?? "nil")"
+                    }.joined(separator: ", ")
+                    return FormattedDetails(primary: "Updated \"\(u)\"", secondary: changeStr.isEmpty ? nil : changeStr)
+                }
+                return FormattedDetails(primary: "Updated \"\(u)\"")
+            }
+        }
+        
+        // Desk entity
+        if log.entityType == "desk" {
+            let name = details["name"]?.value as? String
+            let zone = details["zone"]?.value as? String
+            let softDelete = details["soft_delete"]?.value as? Bool ?? false
+            
+            if log.actionType == "create", let n = name {
+                return FormattedDetails(primary: "Created \"\(n)\"", secondary: zone != nil ? "Zone: \(zone!)" : nil)
+            } else if log.actionType == "delete", let n = name {
+                return FormattedDetails(primary: "Deleted \"\(n)\"", secondary: softDelete ? "(soft delete)" : nil)
+            } else if log.actionType == "update", let n = name {
+                if let changes = details["changes"]?.value as? [[String: Any]], !changes.isEmpty {
+                    let changeStr = changes.compactMap { change -> String? in
+                        guard let field = change["field"] as? String else { return nil }
+                        let old = change["old"]
+                        let new = change["new"]
+                        return "\(field): \(old ?? "nil") → \(new ?? "nil")"
+                    }.joined(separator: ", ")
+                    return FormattedDetails(primary: "Updated \"\(n)\"", secondary: changeStr.isEmpty ? nil : changeStr)
+                }
+                return FormattedDetails(primary: "Updated \"\(n)\"")
+            }
+        }
+        
+        // Zone entity
+        if log.entityType == "zone" {
+            let name = details["name"]?.value as? String
+            let softDelete = details["soft_delete"]?.value as? Bool ?? false
+            
+            if log.actionType == "create", let n = name {
+                return FormattedDetails(primary: "Created \"\(n)\"")
+            } else if log.actionType == "delete", let n = name {
+                return FormattedDetails(primary: "Deleted \"\(n)\"", secondary: softDelete ? "(soft delete)" : nil)
+            } else if log.actionType == "update", let n = name {
+                if let changes = details["changes"]?.value as? [[String: Any]], !changes.isEmpty {
+                    let changeStr = changes.compactMap { change -> String? in
+                        guard let field = change["field"] as? String else { return nil }
+                        let old = change["old"]
+                        let new = change["new"]
+                        return "\(field): \(old ?? "nil") → \(new ?? "nil")"
+                    }.joined(separator: ", ")
+                    return FormattedDetails(primary: "Updated \"\(n)\"", secondary: changeStr.isEmpty ? nil : changeStr)
+                }
+                return FormattedDetails(primary: "Updated \"\(n)\"")
+            }
+        }
+        
+        // Fallback
+        return nil
     }
     
     private var actionColor: Color {
@@ -562,8 +695,8 @@ struct AuditLogRow: View {
         switch log.entityType.lowercased() {
         case "user": return "person.fill"
         case "desk": return "desktopcomputer"
-        case "check_in", "checkin": return "arrow.right.circle.fill"
-        case "check_out", "checkout": return "arrow.left.circle.fill"
+        case "check_in": return "arrow.right.circle.fill"
+        case "zone": return "rectangle.3.group.fill"
         default: return "doc.fill"
         }
     }

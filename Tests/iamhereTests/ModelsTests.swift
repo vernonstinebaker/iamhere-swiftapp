@@ -578,4 +578,271 @@ final class ModelsTests: XCTestCase {
         XCTAssertFalse(string.isEmpty)
         XCTAssertTrue(string.contains("T"))
     }
+    
+    // MARK: - Audit Log Check-In/Check-Out Tests
+    
+    /// Test decoding audit log for check-in action
+    func testAuditLogCheckInDecoding() throws {
+        let json = """
+        {
+            "id": "audit-123",
+            "admin_user_id": "user-123",
+            "admin_username": "testuser",
+            "action_type": "create",
+            "entity_type": "check_in",
+            "entity_id": "checkin-123",
+            "details": {
+                "username": "testuser",
+                "desk_name": "Desk-1",
+                "desk_zone": "Zone A"
+            },
+            "ip_address": null,
+            "user_agent": null,
+            "created_at": "2024-01-21T10:00:00Z"
+        }
+        """.data(using: .utf8)!
+        
+        let decoder = JSONDecoder()
+        let auditLog = try decoder.decode(AuditLog.self, from: json)
+        
+        XCTAssertEqual(auditLog.actionType, "create")
+        XCTAssertEqual(auditLog.entityType, "check_in")
+        XCTAssertNotNil(auditLog.details)
+        
+        // Verify check-in details (AnyCodable wraps values in .value)
+        if let details = auditLog.details,
+           let username = details["username"]?.value as? String,
+           let deskName = details["desk_name"]?.value as? String,
+           let deskZone = details["desk_zone"]?.value as? String {
+            XCTAssertEqual(username, "testuser")
+            XCTAssertEqual(deskName, "Desk-1")
+            XCTAssertEqual(deskZone, "Zone A")
+        } else {
+            XCTFail("Check-in audit log should contain username, desk_name, and desk_zone")
+        }
+    }
+    
+    /// Test decoding audit log for normal check-out action
+    func testAuditLogCheckOutDecoding() throws {
+        let json = """
+        {
+            "id": "audit-456",
+            "admin_user_id": "user-123",
+            "admin_username": "testuser",
+            "action_type": "update",
+            "entity_type": "check_in",
+            "entity_id": "checkin-123",
+            "details": {
+                "username": "testuser",
+                "desk_name": "Desk-1",
+                "desk_zone": "Zone A",
+                "duration_seconds": 3600,
+                "forced": false,
+                "admin_username": null
+            },
+            "ip_address": null,
+            "user_agent": null,
+            "created_at": "2024-01-21T11:00:00Z"
+        }
+        """.data(using: .utf8)!
+        
+        let decoder = JSONDecoder()
+        let auditLog = try decoder.decode(AuditLog.self, from: json)
+        
+        XCTAssertEqual(auditLog.actionType, "update")
+        XCTAssertEqual(auditLog.entityType, "check_in")
+        XCTAssertNotNil(auditLog.details)
+        
+        // Verify check-out details (AnyCodable wraps values in .value)
+        if let details = auditLog.details,
+           let durationSeconds = details["duration_seconds"]?.value as? Int,
+           let forced = details["forced"]?.value as? Bool {
+            XCTAssertEqual(durationSeconds, 3600)
+            XCTAssertFalse(forced, "Normal checkout should not be forced")
+        } else {
+            XCTFail("Check-out audit log should contain duration_seconds and forced flag")
+        }
+    }
+    
+    /// Test decoding audit log for forced check-out action
+    func testAuditLogForcedCheckOutDecoding() throws {
+        let json = """
+        {
+            "id": "audit-789",
+            "admin_user_id": "admin-123",
+            "admin_username": "admin",
+            "action_type": "update",
+            "entity_type": "check_in",
+            "entity_id": "checkin-123",
+            "details": {
+                "username": "testuser",
+                "desk_name": "Desk-1",
+                "desk_zone": "Zone A",
+                "duration_seconds": 1800,
+                "forced": true,
+                "admin_username": "admin"
+            },
+            "ip_address": null,
+            "user_agent": null,
+            "created_at": "2024-01-21T11:30:00Z"
+        }
+        """.data(using: .utf8)!
+        
+        let decoder = JSONDecoder()
+        let auditLog = try decoder.decode(AuditLog.self, from: json)
+        
+        XCTAssertEqual(auditLog.actionType, "update")
+        XCTAssertEqual(auditLog.entityType, "check_in")
+        XCTAssertNotNil(auditLog.details)
+        
+        // Verify forced checkout details (AnyCodable wraps values in .value)
+        if let details = auditLog.details,
+           let forced = details["forced"]?.value as? Bool,
+           let adminUsername = details["admin_username"]?.value as? String {
+            XCTAssertTrue(forced, "Forced checkout should have forced=true")
+            XCTAssertEqual(adminUsername, "admin", "Forced checkout should include admin username")
+        } else {
+            XCTFail("Forced check-out audit log should contain forced=true and admin_username")
+        }
+    }
+    
+    // MARK: - Audit Log Zone Tests
+    
+    /// Test decoding audit log for zone create action
+    func testAuditLogZoneCreateDecoding() throws {
+        let json = """
+        {
+            "id": "audit-zone-1",
+            "admin_user_id": "admin-123",
+            "admin_username": "admin",
+            "action_type": "create",
+            "entity_type": "zone",
+            "entity_id": "zone-123",
+            "details": {
+                "name": "Zone A",
+                "description": "First floor zone"
+            },
+            "ip_address": null,
+            "user_agent": null,
+            "created_at": "2024-01-21T10:00:00Z"
+        }
+        """.data(using: .utf8)!
+        
+        let decoder = JSONDecoder()
+        let auditLog = try decoder.decode(AuditLog.self, from: json)
+        
+        XCTAssertEqual(auditLog.actionType, "create")
+        XCTAssertEqual(auditLog.entityType, "zone")
+        XCTAssertNotNil(auditLog.details)
+        
+        // Verify zone create details (AnyCodable wraps values in .value)
+        if let details = auditLog.details,
+           let name = details["name"]?.value as? String {
+            XCTAssertEqual(name, "Zone A")
+        } else {
+            XCTFail("Zone create audit log should contain name")
+        }
+    }
+    
+    /// Test decoding audit log for zone update action with changes
+    func testAuditLogZoneUpdateDecoding() throws {
+        let json = """
+        {
+            "id": "audit-zone-2",
+            "admin_user_id": "admin-123",
+            "admin_username": "admin",
+            "action_type": "update",
+            "entity_type": "zone",
+            "entity_id": "zone-123",
+            "details": {
+                "name": "Zone A",
+                "changes": [
+                    {"field": "description", "old": "First floor", "new": "Ground floor"}
+                ]
+            },
+            "ip_address": null,
+            "user_agent": null,
+            "created_at": "2024-01-21T11:00:00Z"
+        }
+        """.data(using: .utf8)!
+        
+        let decoder = JSONDecoder()
+        let auditLog = try decoder.decode(AuditLog.self, from: json)
+        
+        XCTAssertEqual(auditLog.actionType, "update")
+        XCTAssertEqual(auditLog.entityType, "zone")
+        XCTAssertNotNil(auditLog.details)
+        
+        // Verify zone update details with changes (AnyCodable wraps values in .value)
+        if let details = auditLog.details,
+           let changesValue = details["changes"]?.value as? [Any?],
+           let firstChange = changesValue.first as? [String: Any?] {
+            XCTAssertEqual(firstChange["field"] as? String, "description")
+            XCTAssertEqual(firstChange["old"] as? String, "First floor")
+            XCTAssertEqual(firstChange["new"] as? String, "Ground floor")
+        } else {
+            XCTFail("Zone update audit log should contain changes array")
+        }
+    }
+    
+    /// Test decoding audit log for zone delete action (soft delete)
+    func testAuditLogZoneDeleteDecoding() throws {
+        let json = """
+        {
+            "id": "audit-zone-3",
+            "admin_user_id": "admin-123",
+            "admin_username": "admin",
+            "action_type": "delete",
+            "entity_type": "zone",
+            "entity_id": "zone-123",
+            "details": {
+                "name": "Zone A",
+                "soft_delete": true
+            },
+            "ip_address": null,
+            "user_agent": null,
+            "created_at": "2024-01-21T12:00:00Z"
+        }
+        """.data(using: .utf8)!
+        
+        let decoder = JSONDecoder()
+        let auditLog = try decoder.decode(AuditLog.self, from: json)
+        
+        XCTAssertEqual(auditLog.actionType, "delete")
+        XCTAssertEqual(auditLog.entityType, "zone")
+        XCTAssertNotNil(auditLog.details)
+        
+        // Verify zone delete details (AnyCodable wraps values in .value)
+        if let details = auditLog.details,
+           let softDelete = details["soft_delete"]?.value as? Bool {
+            XCTAssertTrue(softDelete, "Zone delete should be soft delete")
+        } else {
+            XCTFail("Zone delete audit log should contain soft_delete flag")
+        }
+    }
+    
+    /// Test that all entity types are supported
+    func testAuditLogEntityTypesSupported() throws {
+        let entityTypes = ["user", "desk", "check_in", "zone"]
+        
+        for entityType in entityTypes {
+            let json = """
+            {
+                "id": "audit-\(entityType)",
+                "admin_user_id": "admin-123",
+                "admin_username": "admin",
+                "action_type": "create",
+                "entity_type": "\(entityType)",
+                "entity_id": "\(entityType)-123",
+                "details": {},
+                "ip_address": null,
+                "user_agent": null,
+                "created_at": "2024-01-21T10:00:00Z"
+            }
+            """.data(using: .utf8)!
+            
+            let auditLog = try JSONDecoder().decode(AuditLog.self, from: json)
+            XCTAssertEqual(auditLog.entityType, entityType, "Should support entity_type '\(entityType)'")
+        }
+    }
 }
