@@ -745,4 +745,99 @@ final class APIIntegrationTests: XCTestCase {
         let foundDeletedZone = activeZones.first { $0.id == createdZone.id }
         XCTAssertNil(foundDeletedZone, "Soft-deleted zone should not appear in active zones")
     }
+    
+    func testCreateUpdateDeleteDesk() async throws {
+        // Login as admin
+        let loginResponse = try await api.login(username: "admin", password: "your-password")
+        guard loginResponse.success, let token = loginResponse.token, let user = loginResponse.user else {
+            XCTFail("Login failed")
+            return
+        }
+        api.setAuth(token: token, user: user)
+        
+        let testName = "Test Desk-\(UUID().uuidString.prefix(8))"
+        let testZone = "Zone A"
+        let testDescription = "Integration test desk"
+        
+        // Create desk
+        let createdDesks = try await api.createDesk(name: testName, zone: testZone, description: testDescription)
+        XCTAssertEqual(createdDesks.count, 1, "Should create one desk")
+        let createdDesk = createdDesks.first!
+        XCTAssertEqual(createdDesk.name, testName, "Desk name should match")
+        XCTAssertEqual(createdDesk.zone, testZone, "Desk zone should match")
+        XCTAssertEqual(createdDesk.description, testDescription, "Desk description should match")
+        XCTAssertTrue(createdDesk.isActive, "Desk should be active")
+        
+        // Update desk
+        let updatedName = "\(testName)-Updated"
+        let updatedDescription = "Updated description"
+        let updatedDesks = try await api.updateDesk(
+            id: createdDesk.id,
+            name: updatedName,
+            zone: testZone,
+            description: updatedDescription,
+            isActive: false
+        )
+        XCTAssertEqual(updatedDesks.count, 1, "Should update one desk")
+        let updatedDesk = updatedDesks.first!
+        XCTAssertEqual(updatedDesk.name, updatedName, "Desk name should be updated")
+        XCTAssertEqual(updatedDesk.description, updatedDescription, "Desk description should be updated")
+        XCTAssertFalse(updatedDesk.isActive, "Desk should be inactive")
+        
+        // Soft-delete desk
+        let deletedDesks = try await api.deleteDesk(id: createdDesk.id)
+        XCTAssertEqual(deletedDesks.count, 1, "Should soft-delete one desk")
+        let deletedDesk = deletedDesks.first!
+        XCTAssertNotNil(deletedDesk.deletedAt, "Desk should have deletedAt timestamp")
+        
+        // Verify desk is excluded from getDesks (soft-delete)
+        let activeDesks = try await api.getDesks()
+        let foundDeletedDesk = activeDesks.first { $0.id == createdDesk.id }
+        XCTAssertNil(foundDeletedDesk, "Soft-deleted desk should not appear in active desks")
+    }
+    
+    func testCreateUpdateDeleteUser() async throws {
+        // Login as admin
+        let loginResponse = try await api.login(username: "admin", password: "your-password")
+        guard loginResponse.success, let token = loginResponse.token, let user = loginResponse.user else {
+            XCTFail("Login failed")
+            return
+        }
+        api.setAuth(token: token, user: user)
+        
+        let testUsername = "testuser-\(UUID().uuidString.prefix(8))"
+        let testPassword = "test-user-password"
+        
+        // Create user via register
+        let registerResponse = try await api.createUser(username: testUsername, password: testPassword, role: .user)
+        XCTAssertTrue(registerResponse.success, "User registration should succeed")
+        
+        let userId = registerResponse.userId
+        
+        // Get users and verify created user
+        let users = try await api.getUsers()
+        let createdUser = users.first { $0.username == testUsername }
+        XCTAssertNotNil(createdUser, "Created user should appear in users list")
+        if let newUser = createdUser {
+            XCTAssertEqual(newUser.role, .user, "User should have user role")
+            XCTAssertTrue(newUser.isActive, "User should be active")
+        }
+        
+        // Update user
+        let updatedDesks = try await api.updateUser(id: userId, username: "\(testUsername)-updated", role: nil, isActive: nil)
+        XCTAssertEqual(updatedDesks.count, 1, "Should update one user")
+        let updatedUser = updatedDesks.first!
+        XCTAssertEqual(updatedUser.username, "\(testUsername)-updated", "Username should be updated")
+        
+        // Soft-delete user
+        let deletedUsers = try await api.deleteUser(id: userId)
+        XCTAssertEqual(deletedUsers.count, 1, "Should soft-delete one user")
+        let deletedUser = deletedUsers.first!
+        XCTAssertNotNil(deletedUser.deletedAt, "User should have deletedAt timestamp")
+        
+        // Verify user is excluded from getUsers (soft-delete)
+        let activeUsers = try await api.getUsers()
+        let foundDeletedUser = activeUsers.first { $0.id == userId }
+        XCTAssertNil(foundDeletedUser, "Soft-deleted user should not appear in active users")
+    }
 }
