@@ -680,4 +680,69 @@ final class APIIntegrationTests: XCTestCase {
             }
         }
     }
+    
+    // MARK: - Zone CRUD Integration Tests
+    
+    func testGetZones() async throws {
+        // Login as admin
+        let loginResponse = try await api.login(username: "admin", password: "your-password")
+        guard loginResponse.success, let token = loginResponse.token, let user = loginResponse.user else {
+            XCTFail("Login failed")
+            return
+        }
+        api.setAuth(token: token, user: user)
+        
+        // Get zones
+        let zones = try await api.getZones()
+        
+        // Just verify we can fetch without error
+        XCTAssertNotNil(zones)
+    }
+    
+    func testCreateUpdateDeleteZone() async throws {
+        // Login as admin
+        let loginResponse = try await api.login(username: "admin", password: "your-password")
+        guard loginResponse.success, let token = loginResponse.token, let user = loginResponse.user else {
+            XCTFail("Login failed")
+            return
+        }
+        api.setAuth(token: token, user: user)
+        
+        let testName = "Test Zone-\(UUID().uuidString.prefix(8))"
+        let testDescription = "Integration test zone"
+        
+        // Create zone
+        let createdZones = try await api.createZone(name: testName, description: testDescription)
+        XCTAssertEqual(createdZones.count, 1, "Should create one zone")
+        let createdZone = createdZones.first!
+        XCTAssertEqual(createdZone.name, testName, "Zone name should match")
+        XCTAssertEqual(createdZone.description, testDescription, "Zone description should match")
+        XCTAssertTrue(createdZone.isActive, "Zone should be active")
+        
+        // Update zone
+        let updatedName = "\(testName)-Updated"
+        let updatedDescription = "Updated description"
+        let updatedZones = try await api.updateZone(
+            id: createdZone.id,
+            name: updatedName,
+            description: updatedDescription,
+            isActive: false
+        )
+        XCTAssertEqual(updatedZones.count, 1, "Should update one zone")
+        let updatedZone = updatedZones.first!
+        XCTAssertEqual(updatedZone.name, updatedName, "Zone name should be updated")
+        XCTAssertEqual(updatedZone.description, updatedDescription, "Zone description should be updated")
+        XCTAssertFalse(updatedZone.isActive, "Zone should be inactive")
+        
+        // Soft-delete zone
+        let deletedZones = try await api.deleteZone(id: createdZone.id)
+        XCTAssertEqual(deletedZones.count, 1, "Should soft-delete one zone")
+        let deletedZone = deletedZones.first!
+        XCTAssertNotNil(deletedZone.deletedAt, "Zone should have deletedAt timestamp")
+        
+        // Verify zone is excluded from getZones (soft-delete)
+        let activeZones = try await api.getZones()
+        let foundDeletedZone = activeZones.first { $0.id == createdZone.id }
+        XCTAssertNil(foundDeletedZone, "Soft-deleted zone should not appear in active zones")
+    }
 }
