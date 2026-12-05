@@ -18,8 +18,6 @@ This app requires [iamhere-backend](https://github.com/vernonstinebaker/iamhere-
 
 The web client is a sibling project: [iamhere-frontend](https://github.com/vernonstinebaker/iamhere-frontend).
 
-GitHub links are placeholders until those repositories are published.
-
 
 ## Requirements
 
