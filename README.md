@@ -12,6 +12,15 @@ A native app for iOS, iPadOS, and macOS that provides:
 - Admin panel for managing users, desks, zones, and viewing reports
 - Offline support with data caching
 
+## Depends on
+
+This app requires [iamhere-backend](https://github.com/vernonstinebaker/iamhere-backend), a PostgreSQL plus PostgREST API. Set the server URL in Settings (it defaults to a local API on port 3001).
+
+The web client is a sibling project: [iamhere-frontend](https://github.com/vernonstinebaker/iamhere-frontend).
+
+GitHub links are placeholders until those repositories are published.
+
+
 ## Requirements
 
 - Xcode 15+
@@ -116,6 +125,6 @@ static let defaultURL = "http://localhost:3001"
 - **NetworkMonitor**: Observable class monitoring network connectivity
 - **AuthManager**: Environment object managing authentication state
 
-## License
+## License and support
 
-MIT
+This project is licensed under the MIT License (see LICENSE). The software is provided "as is", without warranty of any kind, including merchantability or fitness for a particular purpose. There is no guarantee of ongoing development, maintenance, or support.
